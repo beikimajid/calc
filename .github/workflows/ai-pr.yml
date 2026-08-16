@@ -44,7 +44,7 @@ jobs:
           echo "Open AI API KEY on the env: ${OPENAI_API_KEY:0:5}..."
           echo "Open AI MODEL set: $OPENAI_MODEL"
           
-          # ایجاد اسکریپت AIPR
+          # ایجاد اسکریپت AIPR با استفاده از کلاینت جدید
           mkdir -p scripts
           cat > scripts/aipr.py << 'EOF'
           import os
@@ -59,12 +59,15 @@ jobs:
                   print("Error: No issue body found")
                   sys.exit(1)
               
-              # تنظیم کلید API
-              openai.api_key = os.getenv('OPENAI_API_KEY')
+              # تنظیم کلاینت جدید
+              client = openai.OpenAI(
+                  api_key=os.getenv('OPENAI_API_KEY'),
+              )
+              
               model = os.getenv('OPENAI_MODEL', 'gpt-4o')
               max_tokens = int(os.getenv('OPENAI_MAX_TOKENS', 1000))
               
-              # تولید کد توسط OpenAI
+              # تولید کد توسط OpenAI با استفاده از Chat Completions
               prompt = f"""You are an expert Python developer. Based on the following request, generate ONLY the exact code changes that should be made.
               
               Request: {issue_body}
@@ -74,14 +77,18 @@ jobs:
               """
               
               try:
-                  response = openai.Completion.create(
+                  # استفاده از Chat Completions به جای Completion
+                  response = client.chat.completions.create(
                       model=model,
-                      prompt=prompt,
+                      messages=[
+                          {"role": "system", "content": "You are a helpful assistant that generates git patches."},
+                          {"role": "user", "content": prompt}
+                      ],
                       max_tokens=max_tokens,
                       temperature=0.3
                   )
                   
-                  patch_content = response.choices[0].text.strip()
+                  patch_content = response.choices[0].message.content.strip()
                   
                   # ذخیره patch در فایل
                   with open('changes.patch', 'w') as f:
