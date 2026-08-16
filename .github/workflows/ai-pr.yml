@@ -13,7 +13,6 @@ permissions:
 
 jobs:
   create-pr-using-ai:
-    # شرط اجرا: وقتی لیبل AIPR اضافه شود یا کامنت خاصی نوشته شود
     if: |
       (github.event_name == 'issues' && contains(github.event.label.name, 'AIPR')) || 
       (github.event_name == 'issue_comment' && contains(github.event.comment.body, 'Create PR with AIPR 🚀'))
@@ -36,23 +35,22 @@ jobs:
       - name: Generate code with OpenAI API
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          OPENAI_MODEL: "gpt-4o"  # تغییر به مدل جدیدتر
+          OPENAI_MODEL: "gpt-4o"
           OPENAI_MAX_TOKENS: 1000
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
           echo "Generating code with OpenAI API"
-          echo "Getting the input from the repo which called the workflow: ${{ github.event.issue.body }}"
           echo "Open AI API KEY on the env: ${OPENAI_API_KEY:0:5}..."
           echo "Open AI MODEL set: $OPENAI_MODEL"
           
-          # ایجاد اسکریپت AIPR (در صورت نبود)
+          # ایجاد اسکریپت AIPR
           mkdir -p scripts
-          if [ ! -f scripts/aipr.py ]; then
-            cat > scripts/aipr.py << 'EOF'
+          cat > scripts/aipr.py << 'EOF'
           import os
           import openai
           import subprocess
           import sys
-          import json
           
           def main():
               # دریافت محتوای Issue
@@ -89,7 +87,7 @@ jobs:
                   with open('changes.patch', 'w') as f:
                       f.write(patch_content)
                   
-                  # اعمال patch
+                  # اعتبارسنجی و اعمال patch
                   result = subprocess.run(['git', 'apply', '--check', 'changes.patch'], 
                                         capture_output=True, text=True)
                   if result.returncode != 0:
@@ -103,27 +101,25 @@ jobs:
                   subprocess.run(['git', 'config', 'user.name', 'github-actions[bot]'], check=True)
                   subprocess.run(['git', 'config', 'user.email', 'github-actions[bot]@users.noreply.github.com'], check=True)
                   subprocess.run(['git', 'add', '.'], check=True)
-                  subprocess.run(['git', 'commit', '-m', 'AI-generated changes'], check=True)
+                  subprocess.run(['git', 'commit', '-m', 'AI-generated changes from Issue'], check=True)
                   subprocess.run(['git', 'push', 'origin', 'HEAD:ai-generated-pr'], check=True)
                   
-                  # ایجاد PR با استفاده از GitHub CLI
+                  # ایجاد PR
                   subprocess.run(['gh', 'pr', 'create', 
                                 '--title', 'AI-generated changes from Issue',
                                 '--body', f"This PR was automatically created by AIPR based on Issue #{os.getenv('ISSUE_NUMBER')}",
                                 '--base', 'main',
                                 '--head', 'ai-generated-pr'], check=True)
                   
+                  print("✅ Pull Request created successfully!")
+                  
               except Exception as e:
-                  print(f"Error: {str(e)}")
+                  print(f"❌ Error: {str(e)}")
                   sys.exit(1)
           
           if __name__ == "__main__":
               main()
           EOF
-          fi
           
           # اجرای اسکریپت
           python scripts/aipr.py
-        env:
-          ISSUE_BODY: ${{ github.event.issue.body }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
