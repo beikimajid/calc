@@ -1,0 +1,28 @@
+name: Code Review
+
+permissions:
+  contents: read
+  pull-requests: write
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: anc95/ChatGPT-CodeReview@main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          # تنظیمات اختیاری برای سفارشی‌سازی
+          LANGUAGE: English # یا Persian
+          MODEL: gpt-4o # یا مدل دیگر
+          PROMPT: |
+            Please review the following code changes for:
+            - Potential bugs and runtime errors
+            - Security vulnerabilities
+            - Performance issues
+            - Code style and best practices
+            Suggest specific improvements with code examples where possible.
